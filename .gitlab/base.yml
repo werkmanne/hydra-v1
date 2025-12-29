@@ -1,0 +1,116 @@
+
+# BASE JOB TEMPLATES - terraform-base.yml
+
+# Include external templates
+include:
+  - terraform/tf-stack/default.yml
+  - terraform/common/rule-presets.yml
+
+.terraform_base:
+  extends: .tf_default  # Extend from the included default.yml
+  before_script:
+      # Set Git repository variables for Terraform
+    - export TF_VAR_git_repo="${CI_REPOSITORY_URL}"
+    - export TF_VAR_git_repo_name="${CI_PROJECT_PATH}"
+    - export TF_VAR_git_repo_version="${CI_COMMIT_REF_NAME}"
+
+
+    - echo "Environment: ${ENVIRONMENT}"
+    - echo "Region: ${REGION}"
+    - echo "Working Directory: ${TF_ROOT}"
+
+    - echo "=== Git Info ==="
+    - echo "Git Repo: ${TF_VAR_git_repo}"
+    - echo "Git Repo Name: ${TF_VAR_git_repo_name}"
+    - echo "Git Repo Version: ${TF_VAR_git_repo_version}"
+    # Change to the TF_ROOT directory
+    - cd ${TF_ROOT}
+
+# FMT TEMPLATE
+.terraform:fmt:
+  extends: .terraform_base
+  stage: validate
+  script:
+    - terraform fmt -check -recursive
+  allow_failure: true
+  rules:
+    - <<: *default_merge_request_rules
+      changes:
+        - "environments/${ENVIRONMENT}/${REGION}/**/*"
+        - "*.tf"
+        - "common.auto.tfvars"
+        - "variables.tf"
+
+# VALIDATE TEMPLATE
+.terraform:validate:
+  extends: .terraform_base
+  stage: validate
+  script:
+    - terraform init -backend=false
+    - terraform validate
+  rules:
+    - <<: *default_merge_request_rules
+      changes:
+        - "environments/${ENVIRONMENT}/${REGION}/**/*"
+        - "*.tf"
+        - "common.auto.tfvars"
+        - "variables.tf"
+
+# PLAN TEMPLATE
+.terraform:plan:
+  extends: .terraform_base
+  stage: plan
+  script:
+    - |
+      terraform init -reconfigure \
+        -backend-config=environments/${ENVIRONMENT}/${REGION}/backend.hcl
+      terraform plan \
+        -var-file=common.auto.tfvars \
+        -var-file=environments/${ENVIRONMENT}/${REGION}/terraform.tfvars \
+        -out=plan-${ENVIRONMENT}-${REGION}.tfplan
+  artifacts:
+    paths:
+      - plan-${ENVIRONMENT}-${REGION}.tfplan
+      - plan-${ENVIRONMENT}-${REGION}.json
+      - .terraform/
+    expire_in: 7 days
+    reports:
+      terraform: plan-${ENVIRONMENT}-${REGION}.json
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - "environments/${ENVIRONMENT}/${REGION}/**/*"
+        - "*.tf"
+        - "common.auto.tfvars"
+        - "variables.tf"
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes:
+        - "environments/${ENVIRONMENT}/${REGION}/**/*"
+        - "*.tf"
+        - "common.auto.tfvars"
+        - "variables.tf"
+
+# DEPLOY TEMPLATE
+.terraform:deploy:
+  extends: .terraform_base
+  stage: deploy
+  script:
+    - |
+      terraform init -reconfigure \
+        -backend-config=environments/${ENVIRONMENT}/${REGION}/backend.hcl
+      terraform apply -auto-approve plan-${ENVIRONMENT}-${REGION}.tfplan
+  artifacts:
+    paths:
+      - outputs-${ENVIRONMENT}-${REGION}.json
+    expire_in: 30 days
+  resource_group: ${ENVIRONMENT}-${REGION}
+  environment:
+    name: ${ENVIRONMENT}/${REGION}
+    deployment_tier: $DEPLOYMENT_TIER
+  rules:
+    - <<: *default_apply_rules
+      changes:
+        - "environments/${ENVIRONMENT}/${REGION}/**/*"
+        - "*.tf"
+        - "common.auto.tfvars"
+        - "variables.tf"

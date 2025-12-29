@@ -1,0 +1,14 @@
+stages:
+  - validate
+  - plan
+  - deploy
+
+# Include your base.yml (which itself includes the other templates)
+include:
+  - ".gitlab/terraform-base.yml"
+  - ".gitlab/jobs/dev.yml"
+  # - '.gitlab/jobs/staging.yml'
+  - ".gitlab/jobs/prod.yml"
+
+variables:
+  TF_ROOT: ${CI_PROJECT_DIR}

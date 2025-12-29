@@ -1,0 +1,39 @@
+# dev.yml - Using matrix for multiple regions
+variables:
+  DEV_ENVIRONMENT: "dev"
+  DEV_REGIONS: ["eu-west-2", "us-east-1", "eu-central-1"] # Add more regions here
+
+# Using parallel
+
+terraform:fmt:dev:
+  extends: .terraform:fmt
+  parallel:
+    matrix:
+      - REGION: $DEV_REGIONS
+  variables:
+    ENVIRONMENT: $DEV_ENVIRONMENT
+
+terraform:validate:dev:
+  extends: .terraform:validate
+  parallel:
+    matrix:
+      - REGION: $DEV_REGIONS
+  variables:
+    ENVIRONMENT: $DEV_ENVIRONMENT
+
+terraform:plan:dev:
+  extends: .terraform:plan
+  parallel:
+    matrix:
+      - REGION: $DEV_REGIONS
+  variables:
+    ENVIRONMENT: $DEV_ENVIRONMENT
+
+terraform:deploy:dev:
+  extends: .terraform:deploy
+  parallel:
+    matrix:
+      - REGION: $DEV_REGIONS
+  variables:
+    ENVIRONMENT: $DEV_ENVIRONMENT
+    DEPLOYMENT_TIER: "development"

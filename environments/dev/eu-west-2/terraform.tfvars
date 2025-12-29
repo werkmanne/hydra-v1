@@ -1,0 +1,21 @@
+environment = "staging"
+aws_region = "eu-west-2"
+environment_name = "staging01"
+aws_account_id = "123456789012"
+
+# Valkey Configuration
+instance_type = "cache.r6g.large"
+
+# Cluster Configuration
+cluster_mode_enabled = false
+non_cluster_size = 2
+
+# Networking
+vpc_id    = "vpc-02ac6e48611105616"
+subnet_ids = ["subnet-0c3f995b4655a5c5b", "subnet-087d8107cfe2ae9d6", "subnet-09dedf16e3b9f236b"]
+
+# Security
+auth_token = "dev-valkey-auth-token-12345"
+kms_key_id = ""
+allowed_security_group_ids = []
+notification_topic_arn = ""
